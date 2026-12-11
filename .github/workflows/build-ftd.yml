@@ -1,55 +1,42 @@
-name: Build FTD ocgcore
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+name: Build FTD ygopro-core
 on:
   push:
-    branches: [ "ftd" ]
-  pull_request:
-    branches: [ "ftd" ]
-
+    branches: [ftd]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
-
+concurrency:
+  group: ftd-sync-build
+  cancel-in-progress: false
 jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.sync.outputs.revision }}
+      build: ${{ steps.sync.outputs.build }}
+      core: ${{ steps.sync.outputs.core }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ftd
+          fetch-depth: 0
+      - id: sync
+        shell: bash
+        run: bash .github/sync-ftd.sh
   build-windows:
+    needs: sync
+    if: needs.sync.outputs.build == 'true'
     runs-on: windows-2022
 
     steps:
     - name: Checkout
       uses: actions/checkout@v6
-
-    - name: Apply FTD patch
-      shell: python
-      run: |
-        import sys
-        def rep(path, old, new):
-            with open(path, 'r', encoding='utf-8', newline='') as f:
-                s = f.read()
-            if s.count(old) != 1:
-                print('ERROR: pattern count=%d in %s' % (s.count(old), path))
-                print(repr(old))
-                sys.exit(1)
-            s = s.replace(old, new, 1)
-            with open(path, 'w', encoding='utf-8', newline='') as f:
-                f.write(s)
-            print('patched:', path)
-
-        rep('common.h',
-            '#define DUEL_REVEAL_DECK_SEQ\t0x100',
-            '#define DUEL_REVEAL_DECK_SEQ\t0x100\n// Custom: first turn draw (FTD). Off by default; opt-in via duel options.\n#define DUEL_FIRST_TURN_DRAW\t0x200')
-
-        rep('field.cpp',
-            '\tif ((core.duel_rule >= 3) && (infos.turn_id == 1) && (infos.turn_player == playerid)) {',
-            '\tif (!(core.duel_options & DUEL_FIRST_TURN_DRAW) && (core.duel_rule >= 3) && (infos.turn_id == 1) && (infos.turn_player == playerid)) {')
-
-        rep('processor.cpp',
-            '\t\tif((core.duel_rule <= 2) || (infos.turn_id > 1)) {',
-            '\t\tif((core.duel_options & DUEL_FIRST_TURN_DRAW) || (core.duel_rule <= 2) || (infos.turn_id > 1)) {')
-
-        print('FTD patch applied OK')
+      with:
+        ref: ${{ needs.sync.outputs.revision }}
 
     - name: Download lua
       id: lua
@@ -98,11 +85,15 @@ jobs:
           build/bin/x64/Release/ocgcore.dll
 
   build-linux:
+    needs: sync
+    if: needs.sync.outputs.build == 'true'
     runs-on: ubuntu-latest
 
     steps:
     - name: Checkout
       uses: actions/checkout@v6
+      with:
+        ref: ${{ needs.sync.outputs.revision }}
 
     - name: Download lua
       id: lua
