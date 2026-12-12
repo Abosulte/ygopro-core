@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
-before=$(cat .ftd-upstream)
-git fetch --no-tags https://github.com/Fluorohydride/ygopro-core.git refs/heads/master
-after=$(git rev-parse FETCH_HEAD)
-if [[ $before != "$after" ]]; then
-    git merge-base --is-ancestor "$before" "$after"
-    # Apply only upstream source changes. Keep the fork's FTD workflow.
-    git diff --binary --full-index --no-renames "$before" "$after" -- . ':!.github/workflows' > "$RUNNER_TEMP/upstream.patch"
-    if [[ -s "$RUNNER_TEMP/upstream.patch" ]]; then
-        git apply --index --3way "$RUNNER_TEMP/upstream.patch"
-    fi
-    printf '%s\n' "$after" > .ftd-upstream
-    git add .ftd-upstream
-fi
-grep -Eq '^#define DUEL_FIRST_TURN_DRAW[[:space:]]+0x200$' common.h
-grep -Fq 'core.duel_options & DUEL_FIRST_TURN_DRAW' field.cpp
-grep -Fq 'core.duel_options & DUEL_FIRST_TURN_DRAW' processor.cpp
+workspace=$(mktemp -d)
+trap 'rm -rf "$workspace"' EXIT
+git clone -q --depth=1 https://github.com/Abosulte/ygopro-ftd.git "$workspace/ftd"
+after=$(sed -n 's/^CORE=//p' "$workspace/ftd/upstream.lock")
+[[ $after =~ ^[0-9a-f]{40}$ ]]
+git init -q "$workspace/core"
+git -C "$workspace/core" fetch -q --depth=1 https://github.com/mycard/ygopro-core.git "$after"
+git -C "$workspace/core" checkout -q --detach FETCH_HEAD
+git -C "$workspace/core" apply "$workspace/ftd/patches/core.patch"
+# Keep this fork's build files. Synchronize the complete C++ source set.
+for source in *.cpp *.h; do
+    if [[ ! -f "$workspace/core/$source" ]]; then git rm -- "$source"; fi
+done
+cp "$workspace/core/"*.cpp "$workspace/core/"*.h .
+printf '%s\n' "$after" > .ftd-upstream
+git add -- *.cpp *.h .ftd-upstream
 build=true
 if ! git diff --cached --quiet; then
     git config user.name 'github-actions[bot]'
