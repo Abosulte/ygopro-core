@@ -15,7 +15,9 @@ for source in *.cpp *.h; do
 done
 cp "$workspace/core/"*.cpp "$workspace/core/"*.h .
 printf '%s\n' "$after" > .ftd-upstream
-git add -- *.cpp *.h .ftd-upstream
+mkdir -p expansions/script
+cp "$workspace/ftd/expansions/script/special.lua" expansions/script/
+git add -- *.cpp *.h .ftd-upstream expansions/script/special.lua
 build=true
 if ! git diff --cached --quiet; then
     git config user.name 'github-actions[bot]'

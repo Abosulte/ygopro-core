@@ -84,6 +84,13 @@ jobs:
           build/bin/x32/Release/ocgcore.dll
           build/bin/x64/Release/ocgcore.dll
 
+    - name: Upload matching Extra Monster Zone script
+      uses: actions/upload-artifact@v6
+      with:
+        name: ftd-replay-rule
+        path: expansions/script/special.lua
+        if-no-files-found: error
+
   build-linux:
     needs: sync
     if: needs.sync.outputs.build == 'true'
