@@ -366,6 +366,7 @@ public:
 	duel* pduel{};
 	player_info player[2];
 	card* temp_card{};
+	bool room_zones_registered{ false };
 	field_info infos;
 	//lpcost cost[2];
 	field_effect effects;

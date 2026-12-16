@@ -1842,7 +1842,7 @@ int32_t field::get_summon_count_limit(uint8_t playerid) {
 }
 int32_t field::get_draw_count(uint8_t playerid) {
 	if (infos.turn_id == 1 && infos.turn_player == playerid
-	        && core.duel_rule >= MASTER_RULE3 && !(core.duel_options & DUEL_FIRST_TURN_DRAW)) {
+	        && core.duel_rule >= MASTER_RULE3 && !(pduel->room_rules.flags & rules408::first_draw)) {
 		return 0;
 	}
 	effect_set eset;

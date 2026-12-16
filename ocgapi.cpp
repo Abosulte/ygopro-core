@@ -73,6 +73,8 @@ intptr_t create_duel_v2(uint32_t seed_sequence[]) {
 	duel* pduel = new duel();
 	duel_set.insert(pduel);
 	pduel->random.seed(seed_sequence, SEED_COUNT);
+	static_assert(SEED_COUNT == 8, "YRP2 requires eight seed words");
+	pduel->room_rules = rules408::decode(seed_sequence);
 	pduel->rng_version = 2;
 	return (intptr_t)pduel;
 }
@@ -81,12 +83,23 @@ void start_duel(intptr_t pduel, uint32_t options) {
 	uint16_t duel_rule = options >> 16;
 	uint16_t duel_options = options & 0xffff;
 	pd->game_field->core.duel_options |= duel_options;
-	if ((duel_options & DUEL_DISABLE_EXTRA_MONSTER_ZONES)
-	    && !preload_script(pduel, "./expansions/script/special.lua")) {
-		interpreter::sprintf(pd->strbuffer, "%s", "0x400 requires expansions/script/special.lua");
+	if(pd->room_rules.status == rules408::Status::unsupported) {
+		interpreter::sprintf(pd->strbuffer, "%s", "Unsupported 408 YRP2 rule version or flags");
 		handle_message(pd, 1);
 		pd->write_buffer8(MSG_RETRY);
 		return;
+	}
+	auto* board = pd->game_field;
+	if((pd->room_rules.flags & rules408::disable_zones) && !board->room_zones_registered) {
+		// Equivalent to GlobalEffect + Duel.RegisterEffect(effect, 0).
+		auto* e = pd->new_effect();
+		e->owner = board->temp_card;
+		e->effect_owner = 0;
+		e->type = EFFECT_TYPE_FIELD;
+		e->code = EFFECT_DISABLE_FIELD;
+		e->value = 0x00600060;
+		board->add_effect(e, 0);
+		board->room_zones_registered = true;
 	}
 	if (duel_rule >= 1 && duel_rule <= CURRENT_RULE)
 		pd->game_field->core.duel_rule = duel_rule;
@@ -158,6 +171,8 @@ int32_t get_message(intptr_t pduel, uint8_t* buf) {
 }
 uint32_t process(intptr_t pduel) {
 	duel* pd = (duel*)pduel;
+	if(pd->room_rules.status == rules408::Status::unsupported)
+		return PROCESSOR_END | pd->buffer_size();
 	uint32_t result = 0; 
 	do {
 		result = pd->game_field->process();

@@ -11,6 +11,7 @@
 #include "common.h"
 #include "sort.h"
 #include "mtrandom.h"
+#include "rules408.h"
 #include <set>
 #include <unordered_set>
 #include <vector>
@@ -30,6 +31,7 @@ public:
 	interpreter* lua;
 	field* game_field;
 	mtrandom random;
+	rules408::Rules room_rules{};
 
 	std::vector<uint8_t> message_buffer;
 	std::unordered_set<card*> cards;
