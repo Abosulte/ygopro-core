@@ -414,6 +414,10 @@ inline bool check_playerid(int32_t playerid) {
 #define PHASE_MAIN2			0x100
 #define PHASE_END			0x200
 
+// 408 replay options (low 16 bits)
+#define DUEL_FIRST_TURN_DRAW	0x8000
+#define DUEL_DISABLE_EXTRA_MONSTER_ZONES 0x4000
+
 //Options
 #define DUEL_TEST_MODE			0x01
 #define DUEL_ATTACK_FIRST_TURN	0x02
@@ -424,8 +428,6 @@ inline bool check_playerid(int32_t playerid) {
 #define DUEL_SIMPLE_AI			0x40
 #define DUEL_RETURN_DECK_TOP	0x80
 #define DUEL_REVEAL_DECK_SEQ	0x100
-#define DUEL_FIRST_TURN_DRAW	0x200
-#define DUEL_DISABLE_EXTRA_MONSTER_ZONES 0x400
 
 //Activity
 #define ACTIVITY_SUMMON			1
