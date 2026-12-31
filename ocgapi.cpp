@@ -144,9 +144,28 @@ void get_log_message(intptr_t pduel, char* buf) {
 	std::strncpy(buf, pd->strbuffer, sizeof pd->strbuffer - 1);
 	buf[sizeof pd->strbuffer - 1] = 0;
 }
+int32_t get_message_length(intptr_t pduel) {
+	const auto* pd = reinterpret_cast<const duel*>(pduel);
+	if (pd->message_buffer.size() > PROCESSOR_BUFFER_LEN)
+		return -1;
+	return static_cast<int32_t>(pd->buffer_size());
+}
 int32_t get_message(intptr_t pduel, uint8_t* buf) {
 	int32_t len = ((duel*)pduel)->read_buffer(buf);
 	((duel*)pduel)->clear_buffer();
+	return len;
+}
+int32_t get_message_length_v2(intptr_t pduel) {
+	duel* pd = reinterpret_cast<duel*>(pduel);
+	return pd->message_buffer.size();
+}
+int32_t get_message_v2(intptr_t pduel, uint8_t* buf, size_t buf_size) {
+	duel* pd = reinterpret_cast<duel*>(pduel);
+	const size_t len = pd->message_buffer.size();
+	if (len == 0 || !buf || buf_size < len)
+		return 0;
+	std::memcpy(buf, pd->message_buffer.data(), len);
+	pd->clear_buffer();
 	return len;
 }
 uint32_t process(intptr_t pduel) {
