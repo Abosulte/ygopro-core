@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+# Retry reads only. Conflicts, validation failures and pushes must stop the run.
+read_remote() {
+    local delay
+    for delay in 0 3 9; do
+        sleep "$delay"
+        if git -c http.lowSpeedLimit=256 -c http.lowSpeedTime=45 "$@"; then return 0; fi
+    done
+    return 1
+}
+
 workspace=$(mktemp -d)
 trap 'rm -rf "$workspace"' EXIT
-git clone -q --depth=1 --branch main https://github.com/Abosulte/ygopro-ftd.git "$workspace/ftd"
+read_remote clone -q --depth=1 --branch main https://github.com/Abosulte/ygopro-ftd.git "$workspace/ftd"
 after=$(sed -n 's/^CORE=//p' "$workspace/ftd/upstream.lock")
 [[ $after =~ ^[0-9a-f]{40}$ ]]
 before=$(cat .ftd-upstream)
+[[ $before =~ ^[0-9a-f]{40}$ ]]
 if [[ $before != "$after" ]]; then
-    git fetch --no-tags https://github.com/mycard/ygopro-core.git "$after"
+    read_remote fetch --no-tags https://github.com/mycard/ygopro-core.git "$after"
     git merge-base --is-ancestor "$before" "$after"
     # Keep the upstream commit in history, with the server-patched tree below.
     git merge --no-ff --no-commit -s ours "$after"
